@@ -51,6 +51,7 @@ bash bootstrap.sh
 
 - `.deb`：`sudo dpkg -i` 安装；若缺依赖，自动执行 `sudo apt-get -f install -y` 后重试。
 - `.tar.gz`：解压后把可执行文件安装到 `/usr/local/bin` 并 `chmod 0755`。
+- 无扩展名裸二进制（Claude Code 官方分发格式）：直接安装到 `/usr/local/bin` 并 `chmod +x`。
 - 最后验证：
 
   ```bash
@@ -89,6 +90,7 @@ bash bootstrap.sh
 - 下载后自动执行 `xattr -d com.apple.quarantine <安装包>`，避免 Gatekeeper 拦截。
 - `.pkg`：`sudo installer -pkg <包> -target /` 安装。
 - `.tar.gz`：解压到 `/usr/local/bin` 并 `chmod +x`，再清除已安装文件的 quarantine 标记。
+- 无扩展名裸二进制（Claude Code 官方分发格式）：直接安装到 `/usr/local/bin`，并清除 quarantine 标记。
 - 最后验证 `codex --version` 和 `claude --version`。
 
 ### 3.3 Gatekeeper / quarantine 处理

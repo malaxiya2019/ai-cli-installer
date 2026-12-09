@@ -262,6 +262,22 @@ install_tarball() {
   log "已安装：/usr/local/bin/$cmd_name"
 }
 
+install_binary() {
+  local binary="$1"
+  local cmd_name="$2"
+
+  as_root mkdir -p /usr/local/bin
+  as_root install -m 0755 "$binary" "/usr/local/bin/$cmd_name" \
+    || die "复制裸二进制失败：$(basename "$binary") -> /usr/local/bin/$cmd_name"
+  as_root chmod +x "/usr/local/bin/$cmd_name" \
+    || die "设置可执行权限失败：/usr/local/bin/$cmd_name"
+
+  if [ "$PLATFORM" = "macos" ]; then
+    as_root xattr -d com.apple.quarantine "/usr/local/bin/$cmd_name" 2>/dev/null || true
+  fi
+  log "已安装裸二进制：/usr/local/bin/$cmd_name"
+}
+
 install_pkg_macos() {
   local pkg="$1"
   local cmd_name="$2"
@@ -319,7 +335,14 @@ while IFS=$'\t' read -r software version file sha256 source_url; do
       install_tarball "$dest" "$cmd_name"
       ;;
     *)
-      die "不支持的安装包类型：$file。本脚本支持 .deb、.pkg、.tar.gz、.tgz。"
+      # 官方 Claude Code 直接分发无扩展名的裸二进制（文件名 claude）；
+      # 只看文件名，避免版本目录（如 2.1.340）中的点被误判为扩展名
+      case "$(basename "$file")" in
+        *.*)
+          die "不支持的安装包类型：$file。本脚本支持 .deb、.pkg、.tar.gz、.tgz 和无扩展名的裸二进制。"
+          ;;
+      esac
+      install_binary "$dest" "$cmd_name"
       ;;
   esac
 

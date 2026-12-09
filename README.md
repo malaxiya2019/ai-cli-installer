@@ -56,7 +56,7 @@ ai-cli-installer/
 ├── bootstrap.sh           # 供客户端浏览器下载
 ├── bootstrap.ps1          # 供客户端浏览器下载
 ├── codex/
-│   └── 0.42.0/
+│   └── 0.174.0/
 │       ├── codex-x86_64-unknown-linux-musl.tar.gz
 │       ├── codex-aarch64-unknown-linux-musl.tar.gz
 │       ├── codex-x86_64-apple-darwin.tar.gz
@@ -64,13 +64,13 @@ ai-cli-installer/
 │       ├── codex-x86_64-pc-windows-msvc.exe
 │       └── codex-aarch64-pc-windows-msvc.exe
 └── claude-code/
-    └── 2.0.55/
-        ├── claude-code_2.0.55_amd64.deb
-        ├── claude-code_2.0.55_arm64.deb
-        ├── claude-code-2.0.55-x86_64.pkg
-        ├── claude-code-2.0.55-arm64.pkg
-        ├── claude-2.0.55-x64.exe
-        └── claude-2.0.55-arm64.exe
+    └── 2.1.340/
+        ├── linux-x64/claude
+        ├── linux-arm64/claude
+        ├── darwin-x64/claude
+        ├── darwin-arm64/claude
+        ├── win32-x64/claude.exe
+        └── win32-arm64/claude.exe
 ```
 
 `manifest.json` 中的 `file` 字段就是相对于 `~/ai-packages/` 的路径，客户端按原样拼接 URL 下载。
@@ -88,7 +88,10 @@ ai-cli-installer/
    REPO_RAW_BASE="https://raw.githubusercontent.com/<你的org>/<你的repo>/main"
    ```
 
-3. 在 GitHub 上把 `manifest.json` 里的 `sha256` 占位值（64 个 0）替换为**官方发布页公布的校验值**。
+3. 当前 `manifest.json` 已填入真实版本和校验值：
+   - Codex：GitHub Release API 的 asset `digest`（`rust-v0.174.0`）。
+   - Claude Code：`downloads.claude.ai/.../manifest.json` 的官方 `checksum`（`2.1.340`）。
+   升级版本时，必须重新从上述官方来源取得 version/file/source_url/sha256，并在 **GitHub 上**更新清单，
    不要用现场下载的文件临时生成后写回笔记本上的副本——清单必须以 GitHub 为准。
 4. 核对 `manifest.json` 中的 `version`、`file`、`source_url` 与实际官方发布一致。
 
@@ -108,7 +111,9 @@ bash sync-packages.sh
 - 把 `bootstrap.sh`、`bootstrap.ps1` 也下载到 `~/ai-packages/`，供客户端用浏览器获取
 - 输出“总数 / 已存在 / 新下载 / 失败”的摘要
 
-> 如果提示清单中仍是全 0 的 SHA256 占位值，说明还没填入真实校验值，客户端校验必然失败。
+> 当前清单指向 Codex `0.174.0` 与 Claude Code `2.1.340`，安装包总体积约 3.0 GB（Claude 各平台约 290–320 MB，
+> Codex Windows 约 320–380 MB）。如只面向部分平台，可在清单中删除不需要的条目以减少同步流量。
+> 清单一旦与实际文件不一致，客户端会按设计在校验阶段拒绝安装。
 
 ### 3.3 固定笔记本的局域网 IP
 
