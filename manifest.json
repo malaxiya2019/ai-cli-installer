@@ -1,6 +1,6 @@
 {
   "generated_at": "2026-12-09T09:05:00+08:00",
-  "source": "https://github.com/your-org/ai-cli-installer/blob/main/manifest.json",
+  "source": "https://github.com/malaxiya2019/ai-cli-installer/blob/main/manifest.json",
   "note": "本清单的权威副本在 GitHub。笔记本上的副本必须由 sync-packages.sh 从 GitHub 拉取，禁止在笔记本现场生成。Codex 校验值取自 GitHub Release API 的 asset digest；Claude Code 校验值取自 downloads.claude.ai 的官方 manifest.json。",
   "packages": [
     {

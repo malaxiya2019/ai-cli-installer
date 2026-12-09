@@ -15,7 +15,7 @@ set -Eeuo pipefail
 
 # ==================== 可修改配置 ====================
 # GitHub 仓库 raw 地址（改成你自己的 org/repo 和分支）
-REPO_RAW_BASE="https://raw.githubusercontent.com/your-org/ai-cli-installer/main"
+REPO_RAW_BASE="https://raw.githubusercontent.com/malaxiya2019/ai-cli-installer/main"
 MANIFEST_URL="$REPO_RAW_BASE/manifest.json"
 WORKDIR="${HOME}/ai-packages"
 # ====================================================

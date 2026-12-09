@@ -85,7 +85,7 @@ ai-cli-installer/
 2. 修改 `sync-packages.sh` 顶部的 `REPO_RAW_BASE`：
 
    ```bash
-   REPO_RAW_BASE="https://raw.githubusercontent.com/<你的org>/<你的repo>/main"
+   REPO_RAW_BASE="https://raw.githubusercontent.com/malaxiya2019/ai-cli-installer/main"
    ```
 
 3. 当前 `manifest.json` 已填入真实版本和校验值：
@@ -98,8 +98,8 @@ ai-cli-installer/
 ### 3.2 同步清单和安装包
 
 ```bash
-git clone https://github.com/<你的org>/<你的repo>.git
-cd <你的repo>
+git clone https://github.com/malaxiya2019/ai-cli-installer.git
+cd ai-cli-installer
 bash sync-packages.sh
 ```
 
@@ -125,7 +125,7 @@ bash sync-packages.sh
    ip link show
    ```
 
-2. 登录路由器管理页 → DHCP / 地址保留（静态租约）→ 绑定该 MAC 到固定 IP，例如 `192.168.1.10`。
+2. 登录路由器管理页 → DHCP / 地址保留（静态租约）→ 绑定该 MAC 到固定 IP，例如 `192.168.10.104`。
 3. 重新连接网络，确认地址生效：
 
    ```bash
@@ -141,18 +141,18 @@ bash sync-packages.sh
    例如：
 
    ```bash
-   SERVER="http://192.168.1.10:8000"
+   SERVER="http://192.168.10.104:8000"
    ```
 
    ```powershell
-   $Server = "http://192.168.1.10:8000"
+   $Server = "http://192.168.10.104:8000"
    ```
 
 ### 3.4 启动局域网 HTTP 服务
 
 ```bash
 cd "$HOME/ai-packages"
-python3 -m http.server 8000 --bind 192.168.1.10
+python3 -m http.server 8000 --bind 192.168.10.104
 ```
 
 要点：
@@ -164,27 +164,27 @@ python3 -m http.server 8000 --bind 192.168.1.10
   ss -ltnp | grep ':8000'
   ```
 
-  期望看到 `192.168.1.10:8000`，而不是 `0.0.0.0:8000` 或 `[::]:8000`。
+  期望看到 `192.168.10.104:8000`，而不是 `0.0.0.0:8000` 或 `[::]:8000`。
 
 - 保持终端窗口不要关闭。需要后台运行时：
 
   ```bash
   cd "$HOME/ai-packages"
-  nohup python3 -m http.server 8000 --bind 192.168.1.10 \
+  nohup python3 -m http.server 8000 --bind 192.168.10.104 \
     >/tmp/ai-http.log 2>&1 &
   ```
 
 - 自测清单可访问：
 
   ```bash
-  curl -fsS http://192.168.1.10:8000/manifest.json | head
+  curl -fsS http://192.168.10.104:8000/manifest.json | head
   ```
 
 ### 3.5 UFW 只允许内网访问 8000 端口
 
 ```bash
 sudo ufw status verbose
-sudo ufw allow from 192.168.1.0/24 to any port 8000 proto tcp
+sudo ufw allow from 192.168.10.0/24 to any port 8000 proto tcp
 sudo ufw reload
 sudo ufw status numbered
 ```
@@ -192,7 +192,7 @@ sudo ufw status numbered
 注意：
 
 - **不要**执行 `sudo ufw allow 8000/tcp`，那会对所有来源开放端口。
-- 上面的规则只允许 `192.168.1.0/24` 网段访问 8000/TCP；请把网段换成你现场实际使用的内网网段。
+- 上面的规则只允许 `192.168.10.0/24` 网段访问 8000/TCP；请把网段换成你现场实际使用的内网网段。
 - 如果 UFW 默认入站策略是 `deny`，只需上述 allow 规则即可。
 
 ---
@@ -203,8 +203,8 @@ sudo ufw status numbered
 
 1. **浏览器下载**（推荐）：客户端连上同一局域网后，打开：
 
-   - Ubuntu / macOS：`http://192.168.1.10:8000/bootstrap.sh`
-   - Windows：`http://192.168.1.10:8000/bootstrap.ps1`
+   - Ubuntu / macOS：`http://192.168.10.104:8000/bootstrap.sh`
+   - Windows：`http://192.168.10.104:8000/bootstrap.ps1`
 
    另存到本地即可。`sync-packages.sh` 已把这两个脚本同步到 `~/ai-packages/`。
 

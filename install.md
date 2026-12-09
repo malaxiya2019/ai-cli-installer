@@ -13,7 +13,7 @@
 2. 浏览器能打开：
 
    ```text
-   http://192.168.1.10:8000/manifest.json
+   http://192.168.10.104:8000/manifest.json
    ```
 
    能显示 JSON 内容即说明 HTTP 服务和防火墙都正常。IP 以现场实际配置为准。
@@ -205,8 +205,8 @@ claude --version
 
 ```bash
 # 在客户端执行
-ping 192.168.1.10
-curl -v http://192.168.1.10:8000/manifest.json
+ping 192.168.10.104
+curl -v http://192.168.10.104:8000/manifest.json
 ```
 
 - 笔记本的 HTTP 服务是否仍在运行（终端是否被关闭）。
