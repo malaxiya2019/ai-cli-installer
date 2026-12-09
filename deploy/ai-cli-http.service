@@ -1,0 +1,26 @@
+[Unit]
+Description=AI CLI 局域网离线安装分发服务 (HTTP :8000)
+Documentation=https://github.com/malaxiya2019/ai-cli-installer
+After=network-online.target
+Wants=network-online.target
+# 關閉啟動速率限制：WiFi 尚未取得固定 IP 時可持續重試，不會放棄
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=ligang
+Group=ligang
+WorkingDirectory=/home/ligang/ai-packages
+# 綁定固定局域網 IP，不監聽 0.0.0.0
+ExecStart=/usr/bin/python3 -m http.server 8000 --bind 192.168.10.104
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=5
+# 最小權限：只讀分發目錄，不需要寫入系統
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

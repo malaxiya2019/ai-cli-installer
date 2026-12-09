@@ -40,11 +40,17 @@
 ```text
 ai-cli-installer/
 ├── README.md              # 项目说明、使用流程、IP 配置指引（本文件）
+├── RUNBOOK.md             # 操作流程书（速查卡）：准备/部署/验收/更新/回滚
+├── 操作流程說明書.md        # 完整操作手册（Markdown 源）
+├── 操作流程說明書.pdf       # 完整操作手册（可打印，A4）
+├── 操作流程說明書.docx      # 完整操作手册（可编辑）
 ├── install.md             # 客户端安装说明、SmartScreen/quarantine 处理、常见问题
-├── manifest.json          # 版本清单（示例条目 + SHA256 占位）
+├── manifest.json          # 版本清单（真实版本 + 官方 SHA256）
 ├── bootstrap.sh           # Ubuntu/macOS 引导脚本
 ├── bootstrap.ps1          # Windows 引导脚本
-└── sync-packages.sh       # 在联网笔记本上运行：拉清单 + 同步安装包
+├── sync-packages.sh       # 在联网笔记本上运行：拉清单 + 同步安装包
+└── deploy/
+    └── ai-cli-http.service # systemd 分发服务单元
 ```
 
 `sync-packages.sh` 运行后，笔记本上的 `~/ai-packages/` 结构如下：
