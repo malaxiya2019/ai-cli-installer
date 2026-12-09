@@ -1,0 +1,115 @@
+{
+  "generated_at": "2026-12-09T08:00:00+08:00",
+  "source": "https://github.com/your-org/ai-cli-installer/blob/main/manifest.json",
+  "note": "本清单的权威副本在 GitHub。笔记本上的副本必须由 sync-packages.sh 从 GitHub 拉取，禁止在笔记本现场生成。sha256 当前为占位值，正式使用前必须替换为官方发布页公布的校验值。",
+  "packages": [
+    {
+      "software": "codex",
+      "platform": "windows",
+      "arch": "x64",
+      "version": "0.42.0",
+      "file": "codex/0.42.0/codex-x86_64-pc-windows-msvc.exe",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_url": "https://github.com/openai/codex/releases/download/rust-v0.42.0/codex-x86_64-pc-windows-msvc.exe"
+    },
+    {
+      "software": "codex",
+      "platform": "windows",
+      "arch": "arm64",
+      "version": "0.42.0",
+      "file": "codex/0.42.0/codex-aarch64-pc-windows-msvc.exe",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_url": "https://github.com/openai/codex/releases/download/rust-v0.42.0/codex-aarch64-pc-windows-msvc.exe"
+    },
+    {
+      "software": "codex",
+      "platform": "ubuntu",
+      "arch": "amd64",
+      "version": "0.42.0",
+      "file": "codex/0.42.0/codex-x86_64-unknown-linux-musl.tar.gz",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_url": "https://github.com/openai/codex/releases/download/rust-v0.42.0/codex-x86_64-unknown-linux-musl.tar.gz"
+    },
+    {
+      "software": "codex",
+      "platform": "ubuntu",
+      "arch": "arm64",
+      "version": "0.42.0",
+      "file": "codex/0.42.0/codex-aarch64-unknown-linux-musl.tar.gz",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_url": "https://github.com/openai/codex/releases/download/rust-v0.42.0/codex-aarch64-unknown-linux-musl.tar.gz"
+    },
+    {
+      "software": "codex",
+      "platform": "macos",
+      "arch": "x86_64",
+      "version": "0.42.0",
+      "file": "codex/0.42.0/codex-x86_64-apple-darwin.tar.gz",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_url": "https://github.com/openai/codex/releases/download/rust-v0.42.0/codex-x86_64-apple-darwin.tar.gz"
+    },
+    {
+      "software": "codex",
+      "platform": "macos",
+      "arch": "arm64",
+      "version": "0.42.0",
+      "file": "codex/0.42.0/codex-aarch64-apple-darwin.tar.gz",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_url": "https://github.com/openai/codex/releases/download/rust-v0.42.0/codex-aarch64-apple-darwin.tar.gz"
+    },
+    {
+      "software": "claude-code",
+      "platform": "windows",
+      "arch": "x64",
+      "version": "2.0.55",
+      "file": "claude-code/2.0.55/claude-2.0.55-x64.exe",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.0.55/windows-x64/claude.exe"
+    },
+    {
+      "software": "claude-code",
+      "platform": "windows",
+      "arch": "arm64",
+      "version": "2.0.55",
+      "file": "claude-code/2.0.55/claude-2.0.55-arm64.exe",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.0.55/windows-arm64/claude.exe"
+    },
+    {
+      "software": "claude-code",
+      "platform": "ubuntu",
+      "arch": "amd64",
+      "version": "2.0.55",
+      "file": "claude-code/2.0.55/claude-code_2.0.55_amd64.deb",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.0.55/linux-x64/claude-code_2.0.55_amd64.deb"
+    },
+    {
+      "software": "claude-code",
+      "platform": "ubuntu",
+      "arch": "arm64",
+      "version": "2.0.55",
+      "file": "claude-code/2.0.55/claude-code_2.0.55_arm64.deb",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.0.55/linux-arm64/claude-code_2.0.55_arm64.deb"
+    },
+    {
+      "software": "claude-code",
+      "platform": "macos",
+      "arch": "x86_64",
+      "version": "2.0.55",
+      "file": "claude-code/2.0.55/claude-code-2.0.55-x86_64.pkg",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.0.55/darwin-x64/claude-code-2.0.55-x86_64.pkg"
+    },
+    {
+      "software": "claude-code",
+      "platform": "macos",
+      "arch": "arm64",
+      "version": "2.0.55",
+      "file": "claude-code/2.0.55/claude-code-2.0.55-arm64.pkg",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_url": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.0.55/darwin-arm64/claude-code-2.0.55-arm64.pkg"
+    }
+  ]
+}

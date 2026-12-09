@@ -1,0 +1,258 @@
+# AI CLI 局域网离线安装分发系统
+
+用于在没有外网的现场，为 Windows / Ubuntu / macOS 客户端一键安装 **Codex CLI** 和 **Claude Code**。
+安装包全部由随身携带的 Ubuntu 笔记本通过局域网 HTTP 服务分发，客户端全程不访问 GitHub 或任何国外网站。
+
+> **清单权威性**：`manifest.json` 的权威副本在 GitHub。笔记本上的副本由 `sync-packages.sh`
+> 从 GitHub 拉取，**禁止在笔记本上现场生成或手改**。所有校验以 GitHub 上的清单为准。
+
+---
+
+## 1. 工作原理
+
+```text
+            （联网时，一次性准备）
+  GitHub ──────────────► Ubuntu 笔记本 ~/ai-packages/
+  • manifest.json          • manifest.json（从 GitHub 拉取）
+  • bootstrap 脚本         • bootstrap.sh / bootstrap.ps1（从 GitHub 拉取）
+                           • 各平台安装包（按 source_url 下载并校验）
+                                     │
+                                     │ 局域网 HTTP（无外网）
+                                     ▼
+                    Windows / Ubuntu / macOS 客户端
+                    • 下载 manifest.json
+                    • 按平台/架构筛选安装包
+                    • SHA256 校验
+                    • 静默安装 + 版本验证
+```
+
+关键约束：
+
+- 客户端只访问 `http://<笔记本IP>:8000/...`，不访问任何外网或 GitHub 地址。
+- 下载与安装分离：**同步**在联网环境完成，**安装**在现场离线完成。
+- SHA256 只能防止文件损坏/被替换，不能证明来源真实性；清单的权威性来自 GitHub 仓库。
+- HTTP 无加密、无认证，必须用 `--bind <局域网IP>` 和 UFW 限制为内网访问。
+
+---
+
+## 2. 仓库结构
+
+```text
+ai-cli-installer/
+├── README.md              # 项目说明、使用流程、IP 配置指引（本文件）
+├── install.md             # 客户端安装说明、SmartScreen/quarantine 处理、常见问题
+├── manifest.json          # 版本清单（示例条目 + SHA256 占位）
+├── bootstrap.sh           # Ubuntu/macOS 引导脚本
+├── bootstrap.ps1          # Windows 引导脚本
+└── sync-packages.sh       # 在联网笔记本上运行：拉清单 + 同步安装包
+```
+
+`sync-packages.sh` 运行后，笔记本上的 `~/ai-packages/` 结构如下：
+
+```text
+~/ai-packages/
+├── manifest.json
+├── manifest.json.prev     # 上一版清单（便于回滚排查）
+├── bootstrap.sh           # 供客户端浏览器下载
+├── bootstrap.ps1          # 供客户端浏览器下载
+├── codex/
+│   └── 0.42.0/
+│       ├── codex-x86_64-unknown-linux-musl.tar.gz
+│       ├── codex-aarch64-unknown-linux-musl.tar.gz
+│       ├── codex-x86_64-apple-darwin.tar.gz
+│       ├── codex-aarch64-apple-darwin.tar.gz
+│       ├── codex-x86_64-pc-windows-msvc.exe
+│       └── codex-aarch64-pc-windows-msvc.exe
+└── claude-code/
+    └── 2.0.55/
+        ├── claude-code_2.0.55_amd64.deb
+        ├── claude-code_2.0.55_arm64.deb
+        ├── claude-code-2.0.55-x86_64.pkg
+        ├── claude-code-2.0.55-arm64.pkg
+        ├── claude-2.0.55-x64.exe
+        └── claude-2.0.55-arm64.exe
+```
+
+`manifest.json` 中的 `file` 字段就是相对于 `~/ai-packages/` 的路径，客户端按原样拼接 URL 下载。
+
+---
+
+## 3. 一次性准备（在有外网的 Ubuntu 笔记本上）
+
+### 3.1 填写仓库地址与真实校验值
+
+1. 把本仓库推到自己的 GitHub（建议公开或至少让笔记本能访问）。
+2. 修改 `sync-packages.sh` 顶部的 `REPO_RAW_BASE`：
+
+   ```bash
+   REPO_RAW_BASE="https://raw.githubusercontent.com/<你的org>/<你的repo>/main"
+   ```
+
+3. 在 GitHub 上把 `manifest.json` 里的 `sha256` 占位值（64 个 0）替换为**官方发布页公布的校验值**。
+   不要用现场下载的文件临时生成后写回笔记本上的副本——清单必须以 GitHub 为准。
+4. 核对 `manifest.json` 中的 `version`、`file`、`source_url` 与实际官方发布一致。
+
+### 3.2 同步清单和安装包
+
+```bash
+git clone https://github.com/<你的org>/<你的repo>.git
+cd <你的repo>
+bash sync-packages.sh
+```
+
+脚本会：
+
+- 从 GitHub 拉取 `manifest.json` 到 `~/ai-packages/`
+- 检查每个安装包是否存在、SHA256 是否匹配
+- 对缺失/不匹配的文件按 `source_url` 下载并重新校验
+- 把 `bootstrap.sh`、`bootstrap.ps1` 也下载到 `~/ai-packages/`，供客户端用浏览器获取
+- 输出“总数 / 已存在 / 新下载 / 失败”的摘要
+
+> 如果提示清单中仍是全 0 的 SHA256 占位值，说明还没填入真实校验值，客户端校验必然失败。
+
+### 3.3 固定笔记本的局域网 IP
+
+现场维护 IP 很麻烦，建议在路由器上给笔记本做 **DHCP 静态绑定**：
+
+1. 查笔记本无线/有线网卡的 MAC 地址：
+
+   ```bash
+   ip link show
+   ```
+
+2. 登录路由器管理页 → DHCP / 地址保留（静态租约）→ 绑定该 MAC 到固定 IP，例如 `192.168.1.10`。
+3. 重新连接网络，确认地址生效：
+
+   ```bash
+   ip -4 addr show
+   ip route | head
+   ```
+
+4. 把该 IP 同步写进两处：
+
+   - `bootstrap.sh` 顶部的 `SERVER`
+   - `bootstrap.ps1` 顶部的 `$Server`
+
+   例如：
+
+   ```bash
+   SERVER="http://192.168.1.10:8000"
+   ```
+
+   ```powershell
+   $Server = "http://192.168.1.10:8000"
+   ```
+
+### 3.4 启动局域网 HTTP 服务
+
+```bash
+cd "$HOME/ai-packages"
+python3 -m http.server 8000 --bind 192.168.1.10
+```
+
+要点：
+
+- 必须用 `--bind <局域网IP>`，**不要**使用 `0.0.0.0`，避免监听在所有网卡上。
+- 确认只绑定在目标地址：
+
+  ```bash
+  ss -ltnp | grep ':8000'
+  ```
+
+  期望看到 `192.168.1.10:8000`，而不是 `0.0.0.0:8000` 或 `[::]:8000`。
+
+- 保持终端窗口不要关闭。需要后台运行时：
+
+  ```bash
+  cd "$HOME/ai-packages"
+  nohup python3 -m http.server 8000 --bind 192.168.1.10 \
+    >/tmp/ai-http.log 2>&1 &
+  ```
+
+- 自测清单可访问：
+
+  ```bash
+  curl -fsS http://192.168.1.10:8000/manifest.json | head
+  ```
+
+### 3.5 UFW 只允许内网访问 8000 端口
+
+```bash
+sudo ufw status verbose
+sudo ufw allow from 192.168.1.0/24 to any port 8000 proto tcp
+sudo ufw reload
+sudo ufw status numbered
+```
+
+注意：
+
+- **不要**执行 `sudo ufw allow 8000/tcp`，那会对所有来源开放端口。
+- 上面的规则只允许 `192.168.1.0/24` 网段访问 8000/TCP；请把网段换成你现场实际使用的内网网段。
+- 如果 UFW 默认入站策略是 `deny`，只需上述 allow 规则即可。
+
+---
+
+## 4. 客户端如何拿到引导脚本
+
+两种方式，任选其一：
+
+1. **浏览器下载**（推荐）：客户端连上同一局域网后，打开：
+
+   - Ubuntu / macOS：`http://192.168.1.10:8000/bootstrap.sh`
+   - Windows：`http://192.168.1.10:8000/bootstrap.ps1`
+
+   另存到本地即可。`sync-packages.sh` 已把这两个脚本同步到 `~/ai-packages/`。
+
+2. **U 盘拷贝**：把仓库里的 `bootstrap.sh` / `bootstrap.ps1` 直接复制到 U 盘，带到现场。
+
+客户端不需要下载 `manifest.json` 或安装包——引导脚本会自动从 `$SERVER` 获取。
+
+---
+
+## 5. 客户端执行
+
+客户端需要 `curl` 和 `python3`（Ubuntu 默认自带；macOS 需预先安装 Xcode Command Line Tools；
+Windows 使用 PowerShell 自带能力，不需要 Python）。详见 [install.md](install.md)。
+
+> **不要混用**：Windows 只能运行 `bootstrap.ps1`（不能运行 `.sh`）；Ubuntu/macOS 只能运行
+> `bootstrap.sh`（不能运行 `.ps1`）。两个脚本各自内置系统/架构判断，不通用。
+
+### Ubuntu
+
+```bash
+bash bootstrap.sh
+```
+
+### macOS
+
+```bash
+bash bootstrap.sh
+```
+
+### Windows（PowerShell）
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1
+```
+
+详细步骤、SmartScreen / Gatekeeper 处理、常见错误，见 [install.md](install.md)。
+
+---
+
+## 6. 安全说明
+
+- HTTP 是明文传输，同网段的人可以抓包看到清单和安装包内容。仅建议在受控的现场局域网使用。
+- 最小版本不做认证。如现场风险较高，可选做法：
+  - 在笔记本上再套一层 nginx，启用 HTTP Basic Auth；
+  - 使用随机端口 + 随机路径仅作混淆（不能替代认证）；
+  - 安装完成后立即关闭 HTTP 服务（`Ctrl+C` 或 `pkill -f "http.server 8000"`）。
+- SHA256 由 GitHub 上的清单提供，能防止传输损坏和文件被替换；但清单本身若被篡改，校验也会失效。请保护好仓库写权限。
+- 分发第三方安装包前，请确认许可条款，仅用于已获授权的安装场景。
+
+---
+
+## 7. 许可声明
+
+本仓库只包含脚本和清单，不包含任何第三方安装包本体。分发和安装 Codex CLI、Claude Code
+及其他第三方软件时，请遵守对应软件的许可协议和使用条款，并确认你已获得在目标设备上
+安装、分发的授权。本仓库不授予任何第三方软件的再分发许可。
