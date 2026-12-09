@@ -1,0 +1,7 @@
+{
+  "uuid": "ai-cli-indicator@local",
+  "name": "AI CLI 分發中心",
+  "description": "在頂欄顯示 AI CLI 離線分發服務狀態與網卡速率，點擊可開啟控制台。",
+  "shell-version": ["46"],
+  "version": 1
+}

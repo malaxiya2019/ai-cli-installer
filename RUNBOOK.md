@@ -36,7 +36,8 @@
 | 服务单元 | `deploy/ai-cli-http.service` | 安装到 `/etc/systemd/system/` |
 
 > 若现场网段不是 `192.168.10.0/24`，必须同步修改：
-> `bootstrap.sh` 的 `SERVER`、`bootstrap.ps1` 的 `$Server`、`deploy/ai-cli-http.service` 的 `ExecStart`，
+> `bootstrap.sh` 的 `SERVER`、`bootstrap.ps1` 的 `$Server`、`deploy/ai-cli-http.service` 的
+> `LISTEN_IP`（端口变了则连 `LISTEN_PORT` 一起改，两处都在 `[Service]` 顶部），
 > 以及路由器 DHCP 绑定。
 
 ---
@@ -111,6 +112,10 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now ai-cli-http.service
 ```
 
+> 服务单元会**先等待 `LISTEN_IP` 就绪再启动 Python**：WiFi 晚于开机插入或 DHCP 尚未完成时，
+> 状态为 `activating (start)`，日志每 30 秒显示一行「等待 192.168.10.104 就緒…」，
+> 取得 IP 后自动转为 `active (running)`，不会出现反复崩溃重启。
+
 > 备选（不用 systemd）：手动启动
 > ```bash
 > cd ~/ai-packages && nohup python3 -m http.server 8000 \
@@ -128,6 +133,9 @@ curl -fsS -o /dev/null -w '%{http_code}\n' http://192.168.10.104:8000/bootstrap.
 
 通过标准：服务 `active (running)`、只监听 `192.168.10.104:8000`、两个 URL 均 200。
 
+> 若此时状态仍是 `activating (start)`，说明笔记本还没拿到 `192.168.10.104`：
+> 用 `journalctl -u ai-cli-http.service -n 5` 确认看到「等待 …」即可，不必反复重启服务。
+
 ### A7. 防火墙（如启用 UFW）
 
 ```bash
@@ -137,6 +145,29 @@ sudo ufw status numbered
 ```
 
 **禁止**使用 `sudo ufw allow 8000/tcp`（会对所有来源开放）。
+
+### A8. 桌面控制台与顶栏指示器（可选，建议安装）
+
+```bash
+bash ~/ai-cli-installer/ui/install-ui.sh
+```
+
+会安装：桌面图标、应用菜单项、登录自启的迷你小工具、GNOME 顶栏指示器。
+
+- 完整控制台：状态卡片、安装包表、流量图、服务日志、同步/校验/服务操作；
+- 迷你模式（`--mini`）：状态灯＋实时速率常驻小窗，可展开完整控制台；
+- 顶栏指示器：状态点＋速率，点击可开控制台、开迷你窗、重启服务、复制下载网址。
+
+> 顶栏指示器是新安装的 GNOME Shell 扩展，Wayland 只在会话启动时扫描扩展目录，
+> **首次安装后需注销并重新登录一次**；迷你小工具与桌面图标不受影响。
+
+图形界面之外也可用命令查状态：
+
+```bash
+python3 ~/ai-cli-installer/ui/ai_cli_center.py --check
+python3 ~/ai-cli-installer/ui/ai_cli_center.py --mini
+python3 ~/ai-cli-installer/ui/ai_cli_center.py --traffic
+```
 
 ---
 
@@ -256,8 +287,8 @@ claude --version    # 2.1.340 (Claude Code)
 | 症状 | 检查 | 处理 |
 |---|---|---|
 | 客户端 `Connection refused` / 超时 | 服务是否运行；IP 是否变化；UFW | `systemctl status ai-cli-http.service`；`ss -ltnp \| grep 8000`；放行 8000 |
-| 服务启动失败：地址不可用 | `journalctl -u ai-cli-http.service` | WiFi 尚未取得 `192.168.10.104`；确认 DHCP 绑定，服务会自动重试 |
-| 监听在 `0.0.0.0` | `ss -ltnp` | 修改 `ExecStart` 的 `--bind`，重载服务 |
+| 服务长时间 `activating (start)` | `journalctl -u ai-cli-http.service -n 5` | 正常的等待状态：日志显示「等待 192.168.10.104 就緒…」。确认 WiFi 已连接、DHCP 绑定生效；IP 一出现服务自动启动 |
+| 监听在 `0.0.0.0` | `ss -ltnp` | 修改单元里的 `LISTEN_IP`，重载并重启服务 |
 | 清单 404 | 文件是否在 `~/ai-packages` | 重跑 `sync-packages.sh` |
 | `SHA256 校验失败` | 服务端文件与清单是否一致 | **不要跳过**；重跑 `sync-packages.sh`；核对 GitHub 清单 |
 | 客户端代理拦截内网 | 系统/浏览器代理 | 将 `192.168.10.104` 加入代理例外 |
@@ -325,6 +356,10 @@ cd ~/ai-packages && python3 -m http.server 8000 --bind 192.168.10.104
 curl -fsS http://192.168.10.104:8000/manifest.json | head
 ss -ltnp | grep ':8000'
 
+# 桌面控制台
+bash ~/ai-cli-installer/ui/install-ui.sh            # 安装桌面快捷方式
+python3 ~/ai-cli-installer/ui/ai_cli_center.py --check   # 命令行查状态
+
 # 客户端
 bash bootstrap.sh                                   # Ubuntu / macOS
 powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1   # Windows
@@ -340,6 +375,13 @@ ai-cli-installer/                     # GitHub 仓库
 ├── bootstrap.sh                      # Ubuntu/macOS 引导脚本
 ├── bootstrap.ps1                     # Windows 引导脚本
 ├── sync-packages.sh                  # 联网笔记本同步脚本
+├── ui/                               # 桌面控制台（GTK3）
+│   ├── ai_cli_center.py              # 控制台主程序（完整窗口 + 迷你模式）
+│   ├── icon.svg
+│   ├── ai-cli-center.desktop
+│   ├── install-ui.sh                 # 桌面/菜单/自启/顶栏指示器
+│   └── gnome-extension/              # GNOME Shell 46 顶栏指示器
+│       └── ai-cli-indicator@local/
 └── deploy/
     └── ai-cli-http.service           # systemd 分发服务单元
 

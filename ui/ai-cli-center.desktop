@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=AI CLI 分發中心
+Name[zh_CN]=AI CLI 分发中心
+Comment=局域網離線安裝分發控制台（Codex CLI / Claude Code）
+Comment[zh_CN]=局域网离线安装分发控制台（Codex CLI / Claude Code）
+Exec=/usr/bin/python3 /home/ligang/ai-cli-installer/ui/ai_cli_center.py
+TryExec=/usr/bin/python3
+Icon=/home/ligang/ai-cli-installer/ui/icon.svg
+Terminal=false
+Categories=Utility;
+StartupNotify=true
+StartupWMClass=ai-cli-center

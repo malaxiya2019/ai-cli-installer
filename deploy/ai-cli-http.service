@@ -3,7 +3,7 @@ Description=AI CLI 局域网离线安装分发服务 (HTTP :8000)
 Documentation=https://github.com/malaxiya2019/ai-cli-installer
 After=network-online.target
 Wants=network-online.target
-# 關閉啟動速率限制：WiFi 尚未取得固定 IP 時可持續重試，不會放棄
+# 關閉啟動速率限制：服務本身不會再崩潰重啟，保留此項以防萬一
 StartLimitIntervalSec=0
 
 [Service]
@@ -11,11 +11,20 @@ Type=simple
 User=ligang
 Group=ligang
 WorkingDirectory=/home/ligang/ai-packages
+# 分發參數集中在這裡；換網段時只改這兩行
+Environment=LISTEN_IP=192.168.10.104
+Environment=LISTEN_PORT=8000
+# 啟動前先等固定 IP 就緒（WiFi 可能晚於開機插入，或 DHCP 尚未完成），
+# 就緒後才真正啟動 Python，避免「綁定失敗 → 秒退 → 重啟」的 58 次刷屏。
+# TimeoutStartSec=infinity：等待期間保持 activating，不因 90 秒逾時被判失敗。
+TimeoutStartSec=infinity
+ExecStartPre=/bin/sh -c 'while ! /usr/sbin/ip -4 -o addr show | /usr/bin/grep -Fq "inet ${LISTEN_IP}/"; do echo "等待 ${LISTEN_IP} 就緒…"; sleep 30; done; echo "已偵測到 ${LISTEN_IP}，開始啟動分發服務"'
 # 綁定固定局域網 IP，不監聽 0.0.0.0
-ExecStart=/usr/bin/python3 -m http.server 8000 --bind 192.168.10.104
+ExecStart=/usr/bin/python3 -m http.server ${LISTEN_PORT} --bind ${LISTEN_IP}
 Environment=PYTHONUNBUFFERED=1
+# 啟動成功後若 Python 異常退出，才走重啟
 Restart=on-failure
-RestartSec=5
+RestartSec=10
 # 最小權限：只讀分發目錄，不需要寫入系統
 NoNewPrivileges=yes
 PrivateTmp=yes

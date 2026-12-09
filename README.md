@@ -49,6 +49,15 @@ ai-cli-installer/
 ├── bootstrap.sh           # Ubuntu/macOS 引导脚本
 ├── bootstrap.ps1          # Windows 引导脚本
 ├── sync-packages.sh       # 在联网笔记本上运行：拉清单 + 同步安装包
+├── ui/                    # 桌面控制台（GTK3，可选）
+│   ├── ai_cli_center.py   # 控制台主程序（完整窗口 + 迷你模式）
+│   ├── icon.svg           # 桌面图标
+│   ├── ai-cli-center.desktop
+│   ├── install-ui.sh      # 安装桌面/菜单/自启/顶栏指示器
+│   └── gnome-extension/   # GNOME 顶栏指示器（Shell 46）
+│       └── ai-cli-indicator@local/
+│           ├── metadata.json
+│           └── extension.js
 └── deploy/
     └── ai-cli-http.service # systemd 分发服务单元
 ```
@@ -200,6 +209,42 @@ sudo ufw status numbered
 - **不要**执行 `sudo ufw allow 8000/tcp`，那会对所有来源开放端口。
 - 上面的规则只允许 `192.168.10.0/24` 网段访问 8000/TCP；请把网段换成你现场实际使用的内网网段。
 - 如果 UFW 默认入站策略是 `deny`，只需上述 allow 规则即可。
+
+### 3.6 桌面控制台与顶栏指示器（可选，推荐现场使用）
+
+仓库自带 GTK3 控制台和 GNOME 顶栏指示器，把日常操作集中到桌面：
+
+```bash
+bash ui/install-ui.sh
+```
+
+安装内容：
+
+- 桌面图标「AI CLI 分發中心」和应用菜单项
+- 登录后自动启动**迷你小工具**（状态灯 + 实时收发速率，可一键展开完整控制台）
+- GNOME 顶栏指示器（状态点 + 速率，点击展开菜单：开控制台 / 开迷你窗 / 重启服务 / 复制下载网址）
+
+> 顶栏指示器是新增的 GNOME Shell 扩展。GNOME Wayland 只在会话启动时扫描扩展目录，
+> **首次安装后需要注销并重新登录一次**，顶栏才会出现状态点。迷你小工具和桌面图标不受影响。
+
+完整控制台功能：
+
+- 一屏显示服务状态、监听地址、分发 IP、安装包齐全度与版本
+- 「启动 / 停止 / 重启服务」：自动先执行 `daemon-reload`，弹窗输入密码授权
+- 「同步安装包」：在后台运行 `sync-packages.sh`，输出实时显示
+- 「校验 SHA256」：逐个重算安装包哈希并标记通过/缺失
+- 「流量」页：最近 3 分钟网卡收/发速率柱状图、本次累计流量
+- 查看服务日志、复制客户端下载网址与安装命令
+
+无需额外依赖（Ubuntu 自带 `python3-gi`）。也可不开图形界面：
+
+```bash
+python3 ui/ai_cli_center.py --check      # 输出当前状态
+python3 ui/ai_cli_center.py --mini       # 直接打开迷你小工具
+python3 ui/ai_cli_center.py --traffic    # 打开并定位到流量页
+```
+
+程序是单实例的：再次启动会唤出已有窗口，而不是重复开一份。
 
 ---
 
