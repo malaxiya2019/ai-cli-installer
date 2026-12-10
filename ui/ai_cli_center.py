@@ -744,6 +744,7 @@ class CenterWindow(Gtk.Window):
         rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         rows.pack_start(self._make_url_row("Ubuntu / macOS", base + "/bootstrap.sh"), False, False, 0)
         rows.pack_start(self._make_url_row("Windows", base + "/bootstrap.ps1"), False, False, 0)
+        rows.pack_start(self._make_url_row("Termux (Android)", base + "/bootstrap-termux.sh"), False, False, 0)
         rows.pack_start(self._make_url_row("版本清單", base + "/manifest.json"), False, False, 0)
         box.pack_start(rows, False, False, 0)
 
@@ -758,6 +759,8 @@ class CenterWindow(Gtk.Window):
             ("Windows (PowerShell)",
              "cd $HOME\\Downloads\n"
              "powershell -NoProfile -ExecutionPolicy Bypass -File .\\bootstrap.ps1"),
+            ("Termux (Android, ARM64)",
+             "curl -O %s/bootstrap-termux.sh\nbash bootstrap-termux.sh" % base),
         )
         for label_text, command in commands:
             row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -778,6 +781,7 @@ class CenterWindow(Gtk.Window):
             xalign=0,
             wrap=True,
             label="提示：若客戶端設定了系統代理，請把 %s 加入代理例外，或安裝時暫時關閉代理。"
+                  "Termux 僅支援 ARM64 的 F-Droid／GitHub 版；Claude Code 會透過 musl loader 原生執行。"
                   % self.listen_ip,
         )
         note.get_style_context().add_class("hint")

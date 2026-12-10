@@ -2,7 +2,7 @@
 #
 # 在“联网的 Ubuntu 笔记本”上运行：
 #   1. 从 GitHub 拉取权威 manifest.json 到 ~/ai-packages/
-#   2. 检查本地安装包是否存在且 SHA256 匹配
+#   2. 检查本地安装包是否存在且 SHA256 匹配（含 Termux 的 deb / musl 二进制 / loader）
 #   3. 缺失或不匹配的，按 source_url 从官方地址下载并重新校验
 #   4. 输出同步结果摘要
 #
@@ -158,7 +158,7 @@ mv -f "$TMP_MANIFEST" "$WORKDIR/manifest.json"
 log "已更新：$WORKDIR/manifest.json"
 
 # ---------- 2. 同步引导脚本（供客户端浏览器下载） ----------
-for script_name in bootstrap.sh bootstrap.ps1; do
+for script_name in bootstrap.sh bootstrap.ps1 bootstrap-termux.sh; do
   if curl -fL --retry 2 --retry-delay 2 --connect-timeout 15 \
         -o "$WORKDIR/$script_name.tmp" "$REPO_RAW_BASE/$script_name"; then
     mv -f "$WORKDIR/$script_name.tmp" "$WORKDIR/$script_name"
@@ -168,7 +168,7 @@ for script_name in bootstrap.sh bootstrap.ps1; do
     warn "下载引导脚本 $script_name 失败。可手动从仓库复制到 $WORKDIR，或只使用 U 盘拷贝方式。"
   fi
 done
-chmod +x "$WORKDIR/bootstrap.sh" 2>/dev/null || true
+chmod +x "$WORKDIR/bootstrap.sh" "$WORKDIR/bootstrap-termux.sh" 2>/dev/null || true
 
 # ---------- 3. 逐个检查并同步安装包 ----------
 TOTAL=0

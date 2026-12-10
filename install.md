@@ -17,14 +17,15 @@
    ```
 
    能显示 JSON 内容即说明 HTTP 服务和防火墙都正常。IP 以现场实际配置为准。
-3. `bootstrap.sh` / `bootstrap.ps1` 顶部的 `SERVER` / `$Server` 已改成现场 IP。
-   如果 IP 不同，请先修改脚本再运行，否则会下载失败。
+3. `bootstrap.sh` / `bootstrap.ps1` / `bootstrap-termux.sh` 顶部的
+   `SERVER` / `$Server` 已改成现场 IP。如果 IP 不同，请先修改脚本再运行，否则会下载失败。
 
 4. 客户端依赖：`curl` 和 `python3`（引导脚本用它解析 JSON）。
    - Ubuntu 默认自带。
    - macOS 需要已安装 Xcode Command Line Tools（`xcode-select --install`）；
      完全离线的新 Mac 请提前由安装人员准备。
    - Windows 使用 PowerShell 自带能力，不需要 Python。
+   - Termux 使用 `curl`、`unzip`、`dpkg`、`awk`（均在 Termux 基础包中），不需要 Python。
 
 引导脚本会自动完成：
 
@@ -178,7 +179,60 @@ Unblock-File -Path .\<安装包>
 
 ---
 
-## 5. 安装后验证
+## 5. Android Termux 安装（ARM64）
+
+### 5.1 前提条件
+
+- 使用 **F-Droid 或 GitHub Releases** 安装的 Termux，**不要使用 Play 商店版**
+  （Play 商店版已停止更新，`dpkg`/包路径行为不同）。
+- 设备为 **aarch64 / ARM64**；不支持 x86_64 与 armv7。
+- 建议至少预留 **1.5 GB** 空间：Claude 二进制约 313 MB，Codex 安装后约 336 MB，
+  外加下载临时文件。
+- Termux 基础包已包含 `curl`、`unzip`、`dpkg`、`awk`、`sha256sum`。若提示缺失，
+  先在可联网环境执行 `pkg install curl unzip dpkg coreutils`。
+
+### 5.2 运行
+
+```bash
+curl -O http://192.168.10.104:8000/bootstrap-termux.sh
+bash bootstrap-termux.sh
+```
+
+不需要 root，也不会修改 `~/.bashrc`。所有文件安装到 `$PREFIX`
+（通常为 `/data/data/com.termux/files/usr`）：
+
+- `$PREFIX/bin/codex`：Termux 官方 `codex` 包
+- `$PREFIX/bin/claude`：启动器
+- `$PREFIX/lib/claude-musl/`：Claude 官方 musl 二进制 + 修补 loader
+- `$PREFIX/lib/`：musl loader 运行时
+
+### 5.3 脚本做了什么
+
+1. 下载清单，筛选 `platform=termux / arch=arm64` 的条目。
+2. 下载并校验 Termux 官方 `codex` `.deb`（以及缺失时的 `git`/`libiconv`/`pcre2` 依赖）。
+3. 下载并校验 Claude Code 官方 `linux-arm64-musl` 二进制。
+4. 解压 Musl-on-Termux 修补 loader，创建 `claude` 启动器：
+   - 清除 Termux 注入的 `LD_PRELOAD`（Bionic 库会与 musl 冲突）；
+   - 设置 `MUSL_ON_TERMUX=1`，让 loader 从 `$PREFIX/etc/resolv.conf` 读取 DNS；
+   - 用 loader 直接执行 Claude 二进制。
+5. 执行 `codex --version` 与 `claude --version` 验证。
+
+### 5.4 Termux 特有注意事项
+
+- **DNS**：修补 loader 读取 `$PREFIX/etc/resolv.conf`；若不存在或为空，会依次回退到
+  `1.1.1.1`、`8.8.8.8`、`127.0.0.1`。如果域名解析失败，可手动写入现场可用的
+  `nameserver`。
+- **登录**：Claude Code 的 OAuth 在部分 Termux 环境中不稳定，可改用
+  `ANTHROPIC_API_KEY`。Codex 若无法拉起浏览器，可在其他设备完成登录后复制
+  `~/.codex/` 配置，或使用 `codex login --api-key`。
+- **升级**：离线现场不要执行 `pkg upgrade`；升级安装包应由维护人员重新同步
+  `manifest.json` 后再运行本脚本。
+- **卸载**：`pkg uninstall codex` 可移除 Codex；Claude 需手动删除
+  `$PREFIX/bin/claude`、`$PREFIX/lib/claude-musl/`。
+
+---
+
+## 6. 安装后验证
 
 在任意终端执行：
 
@@ -192,12 +246,13 @@ claude --version
 - Ubuntu / macOS：`export PATH="/usr/local/bin:$PATH"`，或重新打开终端。
 - Windows：关闭并重新打开 PowerShell；检查用户 PATH 是否包含
   `%LOCALAPPDATA%\ai-cli\bin`。
+- Termux：确认 `$PREFIX/bin` 在 PATH 中，执行 `hash -r` 或重新打开会话。
 
 ---
 
-## 6. 常见错误与处理
+## 7. 常见错误与处理
 
-### 6.1 下载失败 / 连接被拒绝
+### 7.1 下载失败 / 连接被拒绝
 
 现象：`无法下载 manifest.json`、`Connection refused`、超时。
 
@@ -215,7 +270,7 @@ curl -v http://192.168.10.104:8000/manifest.json
 - 笔记本是否用 `--bind` 绑定到了正确网卡，`ss -ltnp | grep 8000` 是否显示目标 IP。
 - 客户端公司网络/系统代理是否拦截了内网请求：临时关闭代理或在代理中排除该 IP。
 
-### 6.2 SHA256 校验失败
+### 7.2 SHA256 校验失败
 
 现象：`SHA256 校验失败` 或 `SHA256 不匹配`。
 
@@ -227,14 +282,14 @@ curl -v http://192.168.10.104:8000/manifest.json
    以官方发布页的校验值为准更新 `manifest.json`。
 4. 传输过程损坏也会导致该错误；局域网一般不会，但仍建议重试一次。
 
-### 6.3 权限不足
+### 7.3 权限不足
 
 - Ubuntu / macOS：用有 sudo 权限的账户运行；不要用 `sudo bash bootstrap.sh`
   （会让脚本以 root 运行，但仍可能缺少用户环境变量）。脚本会在需要时自动调用 sudo。
 - `/usr/local/bin` 不可写时：确认磁盘未满、目录权限正常。
 - Windows：`.msi` 若要求管理员权限，请右键“以管理员身份运行 PowerShell”后重试。
 
-### 6.4 PowerShell 执行策略限制
+### 7.4 PowerShell 执行策略限制
 
 现象：`无法加载文件 ... 因为在此系统上禁止运行脚本`。
 
@@ -252,12 +307,12 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 不要随意把系统级策略永久改成 `Unrestricted`。
 
-### 6.5 macOS 提示“无法验证开发者”
+### 7.5 macOS 提示“无法验证开发者”
 
 见 3.3。先确认脚本已执行 `xattr -d com.apple.quarantine`；仍不行则到
 “系统设置 → 隐私与安全性”里允许。
 
-### 6.6 安装成功但命令找不到
+### 7.6 安装成功但命令找不到
 
 - 重新打开终端（PATH 在旧会话中不会刷新）。
 - Ubuntu / macOS：确认安装位置：
@@ -270,14 +325,36 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 - Windows：确认 `%LOCALAPPDATA%\ai-cli\bin\claude.exe` 存在，并检查用户 PATH。
 
-### 6.7 `.deb` 依赖安装失败
+### 7.7 `.deb` 依赖安装失败
 
 `apt-get -f install` 需要能访问软件源。离线现场请按 2.3 预先准备依赖包，
 或改用 `.tar.gz` 安装包。
 
+### 7.8 Termux 提示 `cannot execute: required file not found`
+
+说明 `claude` 直接执行了官方 musl 二进制，而不是通过启动器。请确认：
+
+```bash
+head -5 "$PREFIX/bin/claude"          # 应包含 MUSL_ON_TERMUX=1 与 ld-musl-aarch64.so.1
+ls -l "$PREFIX/lib/claude-musl/"      # 应有 claude、ld-musl-aarch64.so.1、libc.so
+```
+
+如果启动器被覆盖，重新运行 `bootstrap-termux.sh` 即可恢复。
+
+### 7.9 Termux 域名解析失败（`EAI_AGAIN`）
+
+Termux 不能读取 Android 的 `/etc/resolv.conf`。修补 loader 会读取
+`$PREFIX/etc/resolv.conf`，若解析失败请写入现场可用的 DNS：
+
+```bash
+echo 'nameserver 192.168.10.1' > "$PREFIX/etc/resolv.conf"
+```
+
+把 `192.168.10.1` 换成现场路由器或可用的 DNS 地址。
+
 ---
 
-## 7. 许可声明
+## 8. 许可声明
 
 本安装流程仅用于**已获授权**的设备安装场景。Codex CLI、Claude Code 及所有第三方
 安装包均受各自许可协议和使用条款约束；分发前请确认许可条款允许此类使用，

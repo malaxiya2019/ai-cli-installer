@@ -1,7 +1,12 @@
 # AI CLI 局域网离线安装分发系统
 
-用于在没有外网的现场，为 Windows / Ubuntu / macOS 客户端一键安装 **Codex CLI** 和 **Claude Code**。
-安装包全部由随身携带的 Ubuntu 笔记本通过局域网 HTTP 服务分发，客户端全程不访问 GitHub 或任何国外网站。
+用于在没有外网的现场，为 Windows / Ubuntu / macOS / Android Termux 客户端一键安装
+**Codex CLI** 和 **Claude Code**。安装包全部由随身携带的 Ubuntu 笔记本通过局域网 HTTP
+服务分发，客户端全程不访问 GitHub 或任何国外网站。
+
+> Termux 仅支持 **aarch64/ARM64** 的 F-Droid 或 GitHub 版 Termux（不支持 Play 商店版）。
+> Codex 使用 Termux 官方仓库的 `codex` 包；Claude Code 使用 Anthropic 官方
+> `linux-arm64-musl` 二进制，配合 Musl-on-Termux 的修补 loader 在 Termux 中原生运行。
 
 > **清单权威性**：`manifest.json` 的权威副本在 GitHub。笔记本上的副本由 `sync-packages.sh`
 > 从 GitHub 拉取，**禁止在笔记本上现场生成或手改**。所有校验以 GitHub 上的清单为准。
@@ -19,7 +24,7 @@
                                      │
                                      │ 局域网 HTTP（无外网）
                                      ▼
-                    Windows / Ubuntu / macOS 客户端
+          Windows / Ubuntu / macOS / Android Termux 客户端
                     • 下载 manifest.json
                     • 按平台/架构筛选安装包
                     • SHA256 校验
@@ -46,8 +51,9 @@ ai-cli-installer/
 ├── 操作流程說明書.docx      # 完整操作手册（可编辑）
 ├── install.md             # 客户端安装说明、SmartScreen/quarantine 处理、常见问题
 ├── manifest.json          # 版本清单（真实版本 + 官方 SHA256）
-├── bootstrap.sh           # Ubuntu/macOS 引导脚本
+├── bootstrap.sh           # Ubuntu/macOS 引导脚本（检测到 Termux 时自动转交）
 ├── bootstrap.ps1          # Windows 引导脚本
+├── bootstrap-termux.sh    # Android Termux（aarch64）引导脚本
 ├── sync-packages.sh       # 在联网笔记本上运行：拉清单 + 同步安装包
 ├── ui/                    # 桌面控制台（GTK3，可选）
 │   ├── ai_cli_center.py   # 控制台主程序（完整窗口 + 迷你模式）
@@ -70,6 +76,11 @@ ai-cli-installer/
 ├── manifest.json.prev     # 上一版清单（便于回滚排查）
 ├── bootstrap.sh           # 供客户端浏览器下载
 ├── bootstrap.ps1          # 供客户端浏览器下载
+├── bootstrap-termux.sh    # 供 Termux 客户端下载
+├── termux/
+│   ├── codex_0.175.0_aarch64.deb          # Termux 官方 codex 包
+│   ├── musl-on-termux-aarch64.zip         # 修补后的 musl loader
+│   └── deps/                              # codex 的离线依赖
 ├── codex/
 │   └── 0.174.0/
 │       ├── codex-x86_64-unknown-linux-musl.tar.gz
@@ -82,6 +93,7 @@ ai-cli-installer/
     └── 2.1.340/
         ├── linux-x64/claude
         ├── linux-arm64/claude
+        ├── linux-arm64-musl/claude       # Termux 使用此构建
         ├── darwin-x64/claude
         ├── darwin-arm64/claude
         ├── win32-x64/claude.exe
@@ -126,9 +138,11 @@ bash sync-packages.sh
 - 把 `bootstrap.sh`、`bootstrap.ps1` 也下载到 `~/ai-packages/`，供客户端用浏览器获取
 - 输出“总数 / 已存在 / 新下载 / 失败”的摘要
 
-> 当前清单指向 Codex `0.174.0` 与 Claude Code `2.1.340`，安装包总体积约 3.0 GB（Claude 各平台约 290–320 MB，
-> Codex Windows 约 320–380 MB）。如只面向部分平台，可在清单中删除不需要的条目以减少同步流量。
-> 清单一旦与实际文件不一致，客户端会按设计在校验阶段拒绝安装。
+> 当前清单包含 18 个文件（Codex `0.174.0`、Termux 官方 Codex `0.175.0`、Claude Code `2.1.340`），
+> 总体积约 3.4 GB。其中 Termux 条目约 400 MB：Codex `.deb` 约 86 MB、Claude
+> `linux-arm64-musl` 约 313 MB，另有 musl loader 和少量依赖。如只面向部分平台，
+> 可在清单中删除不需要的条目以减少同步流量。清单一旦与实际文件不一致，客户端会
+> 按设计在校验阶段拒绝安装。
 
 ### 3.3 固定笔记本的局域网 IP
 
@@ -148,10 +162,11 @@ bash sync-packages.sh
    ip route | head
    ```
 
-4. 把该 IP 同步写进两处：
+4. 把该 IP 同步写进三处：
 
    - `bootstrap.sh` 顶部的 `SERVER`
    - `bootstrap.ps1` 顶部的 `$Server`
+   - `bootstrap-termux.sh` 顶部的 `SERVER`
 
    例如：
 
@@ -256,10 +271,12 @@ python3 ui/ai_cli_center.py --traffic    # 打开并定位到流量页
 
    - Ubuntu / macOS：`http://192.168.10.104:8000/bootstrap.sh`
    - Windows：`http://192.168.10.104:8000/bootstrap.ps1`
+   - Android Termux：`http://192.168.10.104:8000/bootstrap-termux.sh`
 
-   另存到本地即可。`sync-packages.sh` 已把这两个脚本同步到 `~/ai-packages/`。
+   另存到本地即可。`sync-packages.sh` 已把这三个脚本同步到 `~/ai-packages/`。
 
-2. **U 盘拷贝**：把仓库里的 `bootstrap.sh` / `bootstrap.ps1` 直接复制到 U 盘，带到现场。
+2. **U 盘拷贝**：把仓库里的 `bootstrap.sh` / `bootstrap.ps1` / `bootstrap-termux.sh`
+   直接复制到 U 盘，带到现场。
 
 客户端不需要下载 `manifest.json` 或安装包——引导脚本会自动从 `$SERVER` 获取。
 
@@ -268,10 +285,12 @@ python3 ui/ai_cli_center.py --traffic    # 打开并定位到流量页
 ## 5. 客户端执行
 
 客户端需要 `curl` 和 `python3`（Ubuntu 默认自带；macOS 需预先安装 Xcode Command Line Tools；
-Windows 使用 PowerShell 自带能力，不需要 Python）。详见 [install.md](install.md)。
+Windows 使用 PowerShell 自带能力，不需要 Python）。Termux 使用 `curl`、`unzip`、`dpkg`，
+这些均在 Termux 基础包中，**不需要 python3**。详见 [install.md](install.md)。
 
 > **不要混用**：Windows 只能运行 `bootstrap.ps1`（不能运行 `.sh`）；Ubuntu/macOS 只能运行
-> `bootstrap.sh`（不能运行 `.ps1`）。两个脚本各自内置系统/架构判断，不通用。
+> `bootstrap.sh`；Termux 使用 `bootstrap-termux.sh`（`bootstrap.sh` 检测到 Termux 时也会
+> 自动转交）。各脚本内置系统/架构判断，不通用。
 
 ### Ubuntu
 
@@ -291,6 +310,16 @@ bash bootstrap.sh
 powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1
 ```
 
+### Android Termux（ARM64）
+
+```bash
+curl -O http://192.168.10.104:8000/bootstrap-termux.sh
+bash bootstrap-termux.sh
+```
+
+所有文件安装到 `$PREFIX`（不需要 root）；完成后执行 `codex --version` 与
+`claude --version` 验证。详细步骤、DNS 与登录注意事项，见 [install.md](install.md)。
+
 详细步骤、SmartScreen / Gatekeeper 处理、常见错误，见 [install.md](install.md)。
 
 ---
@@ -303,6 +332,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1
   - 使用随机端口 + 随机路径仅作混淆（不能替代认证）；
   - 安装完成后立即关闭 HTTP 服务（`Ctrl+C` 或 `pkill -f "http.server 8000"`）。
 - SHA256 由 GitHub 上的清单提供，能防止传输损坏和文件被替换；但清单本身若被篡改，校验也会失效。请保护好仓库写权限。
+- Termux 的 Claude Code 需要第三方修补 musl loader（[Musl-on-Termux](https://github.com/Ryovx/Musl-on-Termux)，
+  MIT/GPLv3）。清单中的 loader 固定到 `v1.2.6-termux` 并校验 SHA256；升级前请先核对上游发布说明。
 - 分发第三方安装包前，请确认许可条款，仅用于已获授权的安装场景。
 
 ---

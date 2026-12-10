@@ -2,14 +2,14 @@
 
 | 项目 | 值 |
 |---|---|
-| 文档版本 | 1.0 |
-| 更新日期 | 2026-12-09 |
+| 文档版本 | 1.1 |
+| 更新日期 | 2026-12-10 |
 | 权威仓库 | https://github.com/malaxiya2019/ai-cli-installer （分支 `main`） |
 | 分发服务器 | 笔记本 `192.168.10.104:8000`（DHCP 静态绑定） |
 | 服务名 | `ai-cli-http.service`（systemd） |
 | 分发目录 | `~/ai-packages/` |
-| 当前版本 | Codex CLI `0.174.0`、Claude Code `2.1.340` |
-| 安装包规模 | 12 个文件，约 2.8 GB |
+| 当前版本 | Codex CLI `0.174.0`（Termux 官方包 `0.175.0`）、Claude Code `2.1.340` |
+| 安装包规模 | 18 个文件，约 3.4 GB |
 
 > 本流程书面向现场操作人员。原则：**联网环境一次性准备，现场全程离线分发**。
 > 客户端只访问笔记本的局域网 HTTP 服务，不访问 GitHub 或任何外网。
@@ -20,7 +20,7 @@
 
 - **准备人员**：在有外网的 Ubuntu 笔记本上完成同步与服务部署。
 - **现场操作人员**：携带笔记本到场，启动服务，为客户端执行引导脚本。
-- **客户端**：Windows / Ubuntu / macOS，需与笔记本处于同一局域网。
+- **客户端**：Windows / Ubuntu / macOS / Android Termux（aarch64），需与笔记本处于同一局域网。
 
 ---
 
@@ -70,7 +70,8 @@ bash sync-packages.sh
 脚本行为：
 
 1. 从 GitHub 拉取权威 `manifest.json` 到 `~/ai-packages/`（旧版保留为 `manifest.json.prev`）。
-2. 下载 `bootstrap.sh`、`bootstrap.ps1` 到 `~/ai-packages/`，供客户端浏览器取用。
+2. 下载 `bootstrap.sh`、`bootstrap.ps1`、`bootstrap-termux.sh` 到 `~/ai-packages/`，
+   供客户端浏览器或 Termux 取用。
 3. 逐个检查安装包：存在且 SHA256 匹配则跳过；缺失或不匹配则按 `source_url` 重新下载并校验。
 4. 输出「总数 / 已存在 / 新下载 / 失败」摘要。
 
@@ -80,7 +81,7 @@ bash sync-packages.sh
 
 ```bash
 du -sh ~/ai-packages
-find ~/ai-packages -type f ! -name '*.part.*' | wc -l   # 首次 15（12 包 + manifest + 2 脚本）；有 .prev 时 16
+find ~/ai-packages -type f ! -name '*.part.*' | wc -l   # 首次 22（18 包 + manifest + 3 脚本）；有 .prev 时 23
 ```
 
 可选：独立重算 SHA256（与清单逐项比对）
@@ -128,10 +129,12 @@ sudo systemctl enable --now ai-cli-http.service
 systemctl status ai-cli-http.service --no-pager
 ss -ltnp | grep ':8000'          # 期望 192.168.10.104:8000，不是 0.0.0.0
 curl -fsS http://192.168.10.104:8000/manifest.json | head
-curl -fsS -o /dev/null -w '%{http_code}\n' http://192.168.10.104:8000/bootstrap.sh   # 200
+for f in bootstrap.sh bootstrap.ps1 bootstrap-termux.sh; do
+  curl -fsS -o /dev/null -w "$f %{http_code}\n" "http://192.168.10.104:8000/$f"
+done   # 均应为 200
 ```
 
-通过标准：服务 `active (running)`、只监听 `192.168.10.104:8000`、两个 URL 均 200。
+通过标准：服务 `active (running)`、只监听 `192.168.10.104:8000`、清單與三個引導腳本 URL 均 200。
 
 > 若此时状态仍是 `activating (start)`，说明笔记本还没拿到 `192.168.10.104`：
 > 用 `journalctl -u ai-cli-http.service -n 5` 确认看到「等待 …」即可，不必反复重启服务。
@@ -210,6 +213,7 @@ curl -fsS http://192.168.10.104:8000/manifest.json | head
 - 浏览器下载（推荐）：
   - Ubuntu / macOS：`http://192.168.10.104:8000/bootstrap.sh`
   - Windows：`http://192.168.10.104:8000/bootstrap.ps1`
+  - Android Termux：`http://192.168.10.104:8000/bootstrap-termux.sh`
 - 或从 U 盘拷贝仓库中的同名脚本。
 
 ### 4.2 Windows
@@ -234,14 +238,27 @@ bash bootstrap.sh
 - 安装位置：`/usr/local/bin/codex`、`/usr/local/bin/claude`。
 - macOS 自动清除 `com.apple.quarantine` 标记。
 
-### 4.4 安装后验证
+### 4.4 Android Termux（ARM64）
 
 ```bash
-codex --version     # codex-cli 0.174.0
+curl -O http://192.168.10.104:8000/bootstrap-termux.sh
+bash bootstrap-termux.sh
+```
+
+- 仅支持 F-Droid / GitHub 版 Termux 的 **aarch64** 设备；Play 商店版与 x86_64/armv7 不支持。
+- 不需要 root；安装到 `$PREFIX`（约需 1.5 GB 空间）。
+- Codex 使用 Termux 官方 `codex` 包；Claude Code 使用官方 musl 二进制 + 修补 loader。
+- 若 DNS 解析失败，检查 `$PREFIX/etc/resolv.conf`（详见 `install.md` 7.9）。
+
+### 4.5 安装后验证
+
+```bash
+codex --version     # Ubuntu/macOS 0.174.0；Termux 0.175.0
 claude --version    # 2.1.340 (Claude Code)
 ```
 
-命令找不到时：打开新终端；Ubuntu/macOS 执行 `export PATH="/usr/local/bin:$PATH"`。
+命令找不到时：打开新终端；Ubuntu/macOS 执行 `export PATH="/usr/local/bin:$PATH"`；
+Termux 执行 `hash -r` 或重开会话。
 
 ---
 
@@ -252,6 +269,10 @@ claude --version    # 2.1.340 (Claude Code)
 1. **取得官方校验值**
    - Codex：`https://api.github.com/repos/openai/codex/releases/tags/rust-v<版本>` 的 asset `digest`。
    - Claude Code：`https://downloads.claude.ai/claude-code-releases/<版本>/manifest.json` 的 `checksum`。
+   - Termux Codex：Termux 官方仓库 `packages.termux.dev/apt/termux-main/dists/stable/main/binary-aarch64/Packages`
+     中的 `Filename` / `SHA256`。
+   - Termux Claude：使用同一 Claude 版本的 `linux-arm64-musl` 构建（checksum 同上 manifest）；
+     loader 升级时同步更新 `claude-code-termux-loader` 条目与 SHA256。
 2. **更新 GitHub 上的清单**：修改 `manifest.json` 的 `version`、`file`、`source_url`、`sha256`，提交到 `main`。
 3. **同步到笔记本**：
    ```bash
@@ -271,14 +292,15 @@ claude --version    # 2.1.340 (Claude Code)
 | # | 检查项 | 命令 / 方法 | 通过标准 |
 |---|---|---|---|
 | 1 | 仓库可访问 | `curl -I https://github.com/malaxiya2019/ai-cli-installer` | 200/301 |
-| 2 | 安装包齐全 | `find ~/ai-packages -type f ! -name '*.part.*' \| wc -l` | 15 |
+| 2 | 安装包齐全 | `find ~/ai-packages -type f ! -name '*.part.*' \| wc -l` | 22 |
 | 3 | 校验通过 | `sync-packages.sh` 摘要 | `失败：0` |
 | 4 | 服务运行 | `systemctl is-active ai-cli-http.service` | `active` |
 | 5 | 监听地址 | `ss -ltnp \| grep ':8000'` | `192.168.10.104:8000` |
 | 6 | 清单可下载 | `curl -o /dev/null -w '%{http_code}' .../manifest.json` | 200 |
-| 7 | 引导脚本可下载 | 同上 `.../bootstrap.sh` | 200 |
+| 7 | 引导脚本可下载 | 同上 `.../bootstrap.sh`、`.../bootstrap-termux.sh` | 200 |
 | 8 | 客户端连通 | 客户端 `curl .../manifest.json` | 200 |
 | 9 | 安装成功 | 客户端 `codex --version`、`claude --version` | 版本号正确 |
+| 10 | Termux 安装成功 | Termux 中同上两条命令 | 版本号正确 |
 
 ---
 
@@ -295,6 +317,9 @@ claude --version    # 2.1.340 (Claude Code)
 | Windows 执行策略报错 | `Get-ExecutionPolicy` | 使用 `-ExecutionPolicy Bypass -File`，不要永久改系统策略 |
 | macOS「无法验证开发者」 | quarantine 标记 | 脚本已清除；仍拦截则到「隐私与安全性」允许 |
 | 安装后命令找不到 | PATH | 新开终端；`export PATH="/usr/local/bin:$PATH"` |
+| Termux 提示 `required file not found` | 是否绕过启动器直接执行 | 重跑 `bootstrap-termux.sh`，确认 `$PREFIX/bin/claude` 为启动器 |
+| Termux 域名解析失败 | `$PREFIX/etc/resolv.conf` | 写入现场可用 `nameserver`（见 `install.md` 7.9） |
+| Termux 架构不支持 | `uname -m` | 仅 aarch64/ARM64；x86_64/armv7 无法安装 Claude |
 | 同步下载失败 | 网络 / GitHub | 确认可访问 GitHub 与官方下载源后重试 |
 
 完整说明见 [`install.md`](install.md)。
@@ -363,6 +388,7 @@ python3 ~/ai-cli-installer/ui/ai_cli_center.py --check   # 命令行查状态
 # 客户端
 bash bootstrap.sh                                   # Ubuntu / macOS
 powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1   # Windows
+curl -O http://192.168.10.104:8000/bootstrap-termux.sh && bash bootstrap-termux.sh   # Termux
 ```
 
 ## 附录 B：文件与路径
@@ -374,6 +400,7 @@ ai-cli-installer/                     # GitHub 仓库
 ├── manifest.json                     # 权威版本清单
 ├── bootstrap.sh                      # Ubuntu/macOS 引导脚本
 ├── bootstrap.ps1                     # Windows 引导脚本
+├── bootstrap-termux.sh               # Android Termux（aarch64）引导脚本
 ├── sync-packages.sh                  # 联网笔记本同步脚本
 ├── ui/                               # 桌面控制台（GTK3）
 │   ├── ai_cli_center.py              # 控制台主程序（完整窗口 + 迷你模式）
@@ -387,9 +414,10 @@ ai-cli-installer/                     # GitHub 仓库
 
 ~/ai-packages/                        # 笔记本实际分发目录
 ├── manifest.json / manifest.json.prev
-├── bootstrap.sh / bootstrap.ps1
+├── bootstrap.sh / bootstrap.ps1 / bootstrap-termux.sh
 ├── codex/0.174.0/…                   # 6 个 Codex 安装包
-└── claude-code/2.1.340/…             # 6 个 Claude Code 安装包
+├── claude-code/2.1.340/…             # 7 个 Claude Code 安装包（含 linux-arm64-musl）
+└── termux/                           # Termux 官方 codex、musl loader、离线依赖
 ```
 
 ## 附录 C：安全须知
@@ -397,4 +425,6 @@ ai-cli-installer/                     # GitHub 仓库
 - HTTP 明文传输，仅限受控局域网；同网段可抓包看到清单与安装包。
 - 只绑定固定 IP 并用 UFW 限制网段，禁止 `0.0.0.0` 与全来源放行。
 - SHA256 只能防损坏/替换，不能证明来源；清单权威性依赖 GitHub 仓库写权限。
+- Termux 的 Claude Code 依赖第三方修补 musl loader（Musl-on-Termux，MIT/GPLv3），
+  已固定版本与 SHA256；升级前先核对上游发布说明。
 - 现场结束后关闭服务；分发第三方软件前确认许可与授权。

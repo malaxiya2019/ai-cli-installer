@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-09T09:05:00+08:00",
+  "generated_at": "2026-12-10T14:20:00+08:00",
   "source": "https://github.com/malaxiya2019/ai-cli-installer/blob/main/manifest.json",
-  "note": "本清单的权威副本在 GitHub。笔记本上的副本必须由 sync-packages.sh 从 GitHub 拉取，禁止在笔记本现场生成。Codex 校验值取自 GitHub Release API 的 asset digest；Claude Code 校验值取自 downloads.claude.ai 的官方 manifest.json。",
+  "note": "本清单的权威副本在 GitHub。笔记本上的副本必须由 sync-packages.sh 从 GitHub 拉取，禁止在笔记本现场生成。Codex 校验值取自 GitHub Release API 的 asset digest；Claude Code 校验值取自 downloads.claude.ai 的官方 manifest.json。Termux 条目：codex 取自 Termux 官方仓库 packages.termux.dev；Claude Code 使用官方 linux-arm64-musl 构建，配合 Musl-on-Termux 的修补 loader（仅 aarch64）；其余为 Termux 官方依赖包。",
   "packages": [
     {
       "software": "codex",
@@ -110,6 +110,60 @@
       "file": "claude-code/2.1.340/darwin-arm64/claude",
       "sha256": "20acc3551e32efebaca0a3baba9902a3215545fe0b50fa692de593b3fb31b91f",
       "source_url": "https://downloads.claude.ai/claude-code-releases/2.1.340/darwin-arm64/claude"
+    },
+    {
+      "software": "codex",
+      "platform": "termux",
+      "arch": "arm64",
+      "version": "0.175.0",
+      "file": "termux/codex_0.175.0_aarch64.deb",
+      "sha256": "5d388665401d4bb5aefe5a0d31bb616951cdf8125b548641976073bcb2ac9835",
+      "source_url": "https://packages.termux.dev/apt/termux-main/pool/main/c/codex/codex_0.175.0_aarch64.deb"
+    },
+    {
+      "software": "claude-code",
+      "platform": "termux",
+      "arch": "arm64",
+      "version": "2.1.340",
+      "file": "claude-code/2.1.340/linux-arm64-musl/claude",
+      "sha256": "fe6cbde9daf42ad49b6bbcb0c45ebfb915e2aa784ae94e17a3783b81989a5579",
+      "source_url": "https://downloads.claude.ai/claude-code-releases/2.1.340/linux-arm64-musl/claude"
+    },
+    {
+      "software": "claude-code-termux-loader",
+      "platform": "termux",
+      "arch": "arm64",
+      "version": "v1.2.6-termux",
+      "file": "termux/musl-on-termux-aarch64.zip",
+      "sha256": "e4f456187a54f6fbbcda31026354728262b5acfce11642eaca2df88722c9870b",
+      "source_url": "https://github.com/Ryovx/Musl-on-Termux/releases/download/v1.2.6-termux/musl-on-termux-aarch64.zip"
+    },
+    {
+      "software": "termux-dep-git",
+      "platform": "termux",
+      "arch": "arm64",
+      "version": "2.56.1-1",
+      "file": "termux/deps/git_2.56.1-1_aarch64.deb",
+      "sha256": "511a3bc1ea4798601cfe486a72fb92c05b02554a8934d8aac9f541563d3c4f56",
+      "source_url": "https://packages.termux.dev/apt/termux-main/pool/main/g/git/git_2.56.1-1_aarch64.deb"
+    },
+    {
+      "software": "termux-dep-libiconv",
+      "platform": "termux",
+      "arch": "arm64",
+      "version": "1.19.1",
+      "file": "termux/deps/libiconv_1.19.1_aarch64.deb",
+      "sha256": "a1c6323eff4f660e16ae6f5832356444b3269c19a4f61146355a49e7c4be5ed1",
+      "source_url": "https://packages.termux.dev/apt/termux-main/pool/main/libi/libiconv/libiconv_1.19.1_aarch64.deb"
+    },
+    {
+      "software": "termux-dep-pcre2",
+      "platform": "termux",
+      "arch": "arm64",
+      "version": "10.49",
+      "file": "termux/deps/pcre2_10.49_aarch64.deb",
+      "sha256": "c27995e5f52b8ecc9b8b3e662eb08e49f82a18bfd3f34343936acc7b23964724",
+      "source_url": "https://packages.termux.dev/apt/termux-main/pool/main/p/pcre2/pcre2_10.49_aarch64.deb"
     }
   ]
 }

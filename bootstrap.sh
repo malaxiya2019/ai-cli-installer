@@ -7,7 +7,8 @@
 # 用法：
 #   bash bootstrap.sh
 #
-# 注意：Windows 请使用 bootstrap.ps1，本脚本不支持 Windows。
+# 注意：Windows 请使用 bootstrap.ps1；Termux/Android 请使用 bootstrap-termux.sh
+#       （本脚本检测到 Termux 时会自动转交给它）。
 #
 set -Eeuo pipefail
 
@@ -20,6 +21,30 @@ log()  { printf '\033[1;32m[信息]\033[0m %s\n' "$*" >&2; }
 warn() { printf '\033[1;33m[警告]\033[0m %s\n' "$*" >&2; }
 err()  { printf '\033[1;31m[错误]\033[0m %s\n' "$*" >&2; }
 die()  { err "$*"; exit 1; }
+
+# ---------- Termux 转交 ----------
+# Termux 的 libc 是 Bionic，不能使用 Ubuntu 的 glibc 安装包，也不能写 /usr/local/bin。
+# 检测到 Termux 时改走 bootstrap-termux.sh（安装到 $PREFIX，不需要 root）。
+if [ -n "${TERMUX_VERSION:-}" ] || [ "${PREFIX:-}" = "/data/data/com.termux/files/usr" ]; then
+  log "检测到 Termux 环境，改用 bootstrap-termux.sh。"
+  command -v curl >/dev/null 2>&1 || die "Termux 需要 curl。请先执行：pkg install curl"
+  SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-}")" 2>/dev/null && pwd || echo .)"
+  if [ -f "$SELF_DIR/bootstrap-termux.sh" ]; then
+    log "使用同目录的：$SELF_DIR/bootstrap-termux.sh"
+    bash "$SELF_DIR/bootstrap-termux.sh"
+    exit $?
+  fi
+  TMP_TERMUX="$(mktemp "${TMPDIR:-/tmp}/bootstrap-termux.XXXXXX")"
+  trap 'rm -f "$TMP_TERMUX"' EXIT
+  log "下载 Termux 引导脚本：$SERVER/bootstrap-termux.sh"
+  if ! curl --noproxy '*' -fsSL --connect-timeout 10 --retry 3 --retry-delay 2 \
+        -o "$TMP_TERMUX" "$SERVER/bootstrap-termux.sh"; then
+    die "无法下载 bootstrap-termux.sh。请确认服务器上的脚本已由 sync-packages.sh 同步，
+  或用浏览器/U 盘把 bootstrap-termux.sh 放到本地后直接执行。"
+  fi
+  bash "$TMP_TERMUX"
+  exit $?
+fi
 
 # ---------- 依赖与临时目录 ----------
 need_cmd() {
