@@ -7,7 +7,8 @@
 #
 # 用法（在 Termux 中）：
 #   curl -O http://192.168.10.104:8000/bootstrap-termux.sh
-#   bash bootstrap-termux.sh
+#   bash bootstrap-termux.sh --check-deps   # 只检测 codex 依赖（可选）
+#   bash bootstrap-termux.sh                # 完整安装
 #
 # 说明：
 #   - 仅支持 aarch64/ARM64、F-Droid 或 GitHub 版 Termux（不支持 Play 商店版）。
@@ -54,7 +55,131 @@ need_cmd curl curl
 need_cmd sha256sum coreutils
 need_cmd unzip unzip
 need_cmd dpkg dpkg
+need_cmd dpkg-deb dpkg
 need_cmd awk gawk
+
+# ---------- 参数 ----------
+CHECK_DEPS_ONLY=0
+if [ "$#" -gt 1 ]; then
+  die "参数过多：$*。使用 --help 查看用法。"
+fi
+case "${1:-}" in
+  --check-deps) CHECK_DEPS_ONLY=1 ;;
+  -h|--help)
+    cat >&2 <<'EOF'
+用法：bash bootstrap-termux.sh [--check-deps]
+
+  （无参数）     完整安装 codex 和 claude
+  --check-deps   只检测 codex 的 Termux 依赖，不下载、不安装
+  -h, --help     显示本帮助
+EOF
+    exit 0
+    ;;
+  "") ;;
+  *) die "未知参数：$1。使用 --help 查看用法。" ;;
+esac
+
+# ---------- codex 依赖定义与检测 ----------
+# 取自 Termux 官方 codex 包的 Depends，以及 git 包自身的 Depends。
+# 随附离线包的依赖（git/libiconv/pcre2）缺失时可自动安装；
+# 其余为 Termux 基础包，缺失时应先在联网环境 pkg install。
+CODEX_DEPS=(git libc++ openssl)
+GIT_DEPS=(libcurl libexpat libiconv less zlib pcre2 ncurses)
+
+dpkg_installed() {
+  dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'
+}
+
+is_bundled_dep() {
+  case "$1" in
+    git|libiconv|pcre2) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+declare -A DEP_SEEN=()
+MISSING_BASE_DEPS=()
+MISSING_AUTO_DEPS=()
+
+note_dep() {
+  local pkg="$1"
+  [ -n "${DEP_SEEN[$pkg]:-}" ] && return 0
+  DEP_SEEN["$pkg"]=1
+  if dpkg_installed "$pkg"; then
+    log "  ✓ $pkg 已安装"
+  elif is_bundled_dep "$pkg"; then
+    log "  + $pkg 缺失，将使用随附离线包安装"
+    MISSING_AUTO_DEPS+=("$pkg")
+  else
+    err "  ✗ $pkg 缺失，且清单未随附该基础包"
+    MISSING_BASE_DEPS+=("$pkg")
+  fi
+}
+
+check_codex_dependencies() {
+  DEP_SEEN=()
+  MISSING_BASE_DEPS=()
+  MISSING_AUTO_DEPS=()
+
+  log "codex 安装依赖检测（Termux 官方 codex 包）"
+  local pkg
+  for pkg in "${CODEX_DEPS[@]}"; do
+    note_dep "$pkg"
+  done
+  for pkg in "${GIT_DEPS[@]}"; do
+    note_dep "$pkg"
+  done
+
+  if dpkg_installed ripgrep; then
+    log "  ✓ ripgrep 已安装（可选，建议保留）"
+  else
+    log "  - ripgrep 未安装（可选，不影响 codex 启动）"
+  fi
+
+  if [ "${#MISSING_BASE_DEPS[@]}" -gt 0 ]; then
+    err "缺少无法离线补齐的依赖：${MISSING_BASE_DEPS[*]}"
+    err "请先在可联网的 Termux 中执行："
+    err "  pkg install ${MISSING_BASE_DEPS[*]}"
+    return 1
+  fi
+
+  if [ "${#MISSING_AUTO_DEPS[@]}" -gt 0 ]; then
+    log "可从分发包自动安装：${MISSING_AUTO_DEPS[*]}"
+  else
+    log "codex 依赖已全部满足。"
+  fi
+  return 0
+}
+
+# 下载 codex .deb 后，再按包内 Depends 做一次校验，防止官方包升级后
+# 新增了随附清单未覆盖的依赖。
+check_declared_dependencies() {
+  local deb="$1"
+  local declared dep
+  declared="$(dpkg-deb -f "$deb" Depends 2>/dev/null || true)"
+  [ -n "$declared" ] || return 0
+
+  while IFS= read -r dep; do
+    dep="${dep%%|*}"        # 多个候选时只取第一个
+    dep="${dep%%(*}"        # 去掉版本约束
+    dep="$(printf '%s' "$dep" | tr -d '[:space:]')"
+    [ -n "$dep" ] || continue
+    if ! dpkg_installed "$dep" && ! is_bundled_dep "$dep"; then
+      err "codex .deb 声明了未随附的依赖：$dep"
+      return 1
+    fi
+  done < <(printf '%s\n' "$declared" | tr ',' '\n')
+  return 0
+}
+
+if [ "$CHECK_DEPS_ONLY" -eq 1 ]; then
+  if check_codex_dependencies; then
+    log "依赖检测通过。"
+    exit 0
+  fi
+  err "依赖检测未通过；安装 codex 前请先补齐上述基础包。"
+  exit 2
+fi
 
 TMPDIR="${TMPDIR:-$PREFIX/tmp}"
 mkdir -p "$TMPDIR"
@@ -132,10 +257,6 @@ done
 # ---------- 工具函数 ----------
 sha256_of() { sha256sum "$1" | awk '{print $1}'; }
 
-dpkg_installed() {
-  dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'
-}
-
 download_verified() {
   local software="$1"
   local rel_path="${FILE_OF[$software]:-}"
@@ -179,15 +300,9 @@ download_verified() {
 install_codex() {
   log "准备安装 codex ${VER_OF[codex]}"
 
-  # 运行 codex 必需的基础库；Termux 基础安装通常已自带
-  local base_dep missing_base=""
-  for base_dep in libc++ openssl; do
-    dpkg_installed "$base_dep" || missing_base="$missing_base $base_dep"
-  done
-  if [ -n "$missing_base" ]; then
-    die "Termux 基础依赖缺失：$missing_base
-  请先在可联网的 Termux 中执行：pkg install libc++ openssl
-  或由维护人员把对应 .deb 一并加入清单。"
+  # 安装前统一检测依赖：基础包缺失则中止，随附包缺失则继续（下面自动安装）
+  if ! check_codex_dependencies; then
+    die "codex 依赖检测未通过，已中止安装。请先补齐上方列出的基础包。"
   fi
 
   # git 及其少量依赖不一定在 Termux 基础包里，清单中已附带，缺失才安装
@@ -220,6 +335,10 @@ install_codex() {
 
   local codex_deb="$WORK/$(basename "${FILE_OF[codex]}")"
   download_verified codex "$codex_deb"
+  if ! check_declared_dependencies "$codex_deb"; then
+    die "codex .deb 的依赖与当前检测清单不一致，已中止安装。
+  请联系维护人员更新 bootstrap-termux.sh 的 CODEX_DEPS/GIT_DEPS 与清单。"
+  fi
   log "安装 codex：$(basename "$codex_deb")"
   if ! dpkg -i "$codex_deb"; then
     die "codex 安装失败。请查看上方 dpkg 输出；

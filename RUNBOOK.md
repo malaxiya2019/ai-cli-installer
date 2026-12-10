@@ -242,11 +242,14 @@ bash bootstrap.sh
 
 ```bash
 curl -O http://192.168.10.104:8000/bootstrap-termux.sh
-bash bootstrap-termux.sh
+bash bootstrap-termux.sh --check-deps   # 先检测 codex 依赖（可选）
+bash bootstrap-termux.sh                # 完整安装
 ```
 
 - 仅支持 F-Droid / GitHub 版 Termux 的 **aarch64** 设备；Play 商店版与 x86_64/armv7 不支持。
 - 不需要 root；安装到 `$PREFIX`（约需 1.5 GB 空间）。
+- `--check-deps` 只检测不安装：退出码 `0` 表示依赖可满足，`2` 表示缺基础包，
+  需先在联网环境 `pkg install` 列出的包。
 - Codex 使用 Termux 官方 `codex` 包；Claude Code 使用官方 musl 二进制 + 修补 loader。
 - 若 DNS 解析失败，检查 `$PREFIX/etc/resolv.conf`（详见 `install.md` 7.9）。
 

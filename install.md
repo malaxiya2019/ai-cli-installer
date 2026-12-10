@@ -193,8 +193,19 @@ Unblock-File -Path .\<安装包>
 
 ### 5.2 运行
 
+先检测 `codex` 依赖（可选，不下载、不安装）：
+
 ```bash
 curl -O http://192.168.10.104:8000/bootstrap-termux.sh
+bash bootstrap-termux.sh --check-deps
+```
+
+该模式会逐项检查 `codex` 及其 `git` 依赖，并区分「可由分发包自动安装」和
+「必须先在联网环境 `pkg install`」两类。全部满足时退出码为 `0`，缺基础包时为 `2`。
+
+确认后再完整安装：
+
+```bash
 bash bootstrap-termux.sh
 ```
 
@@ -209,13 +220,16 @@ bash bootstrap-termux.sh
 ### 5.3 脚本做了什么
 
 1. 下载清单，筛选 `platform=termux / arch=arm64` 的条目。
-2. 下载并校验 Termux 官方 `codex` `.deb`（以及缺失时的 `git`/`libiconv`/`pcre2` 依赖）。
-3. 下载并校验 Claude Code 官方 `linux-arm64-musl` 二进制。
-4. 解压 Musl-on-Termux 修补 loader，创建 `claude` 启动器：
+2. **安装 `codex` 前检测依赖**：`git`、`libc++`、`openssl`、`libcurl`、`libexpat`、
+   `libiconv`、`less`、`zlib`、`pcre2`、`ncurses`；`git`/`libiconv`/`pcre2` 缺失时
+   自动使用随附 `.deb`，其余基础包缺失则中止并给出 `pkg install` 命令。
+3. 下载并校验 Termux 官方 `codex` `.deb`（以及缺失时的离线依赖）。
+4. 下载并校验 Claude Code 官方 `linux-arm64-musl` 二进制。
+5. 解压 Musl-on-Termux 修补 loader，创建 `claude` 启动器：
    - 清除 Termux 注入的 `LD_PRELOAD`（Bionic 库会与 musl 冲突）；
    - 设置 `MUSL_ON_TERMUX=1`，让 loader 从 `$PREFIX/etc/resolv.conf` 读取 DNS；
    - 用 loader 直接执行 Claude 二进制。
-5. 执行 `codex --version` 与 `claude --version` 验证。
+6. 执行 `codex --version` 与 `claude --version` 验证。
 
 ### 5.4 Termux 特有注意事项
 

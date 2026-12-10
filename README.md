@@ -314,8 +314,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1
 
 ```bash
 curl -O http://192.168.10.104:8000/bootstrap-termux.sh
-bash bootstrap-termux.sh
+bash bootstrap-termux.sh --check-deps   # 先检测 codex 依赖（可选）
+bash bootstrap-termux.sh                # 完整安装
 ```
+
+`--check-deps` 只检测不安装：会逐项检查 `codex` 与 `git` 的依赖，区分可自动安装的
+随附包和需要先 `pkg install` 的基础包；退出码 `0` 表示可安装，`2` 表示缺基础包。
 
 所有文件安装到 `$PREFIX`（不需要 root）；完成后执行 `codex --version` 与
 `claude --version` 验证。详细步骤、DNS 与登录注意事项，见 [install.md](install.md)。
